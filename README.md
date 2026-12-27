@@ -2,7 +2,7 @@
 
 - **App name:** BAYANI
 - **Package:** `com.ceejayjose.bayani`
-- **Version:** 1.2.1 (versionCode 4)
+- **Version:** 1.2.2 (versionCode 5)
 - **Minimum Android:** 7.0 (API 24); target SDK 34
 - **GitHub:** https://github.com/ceejayvjose/BAYANI
 - **Releases:** https://github.com/ceejayvjose/BAYANI/releases
@@ -36,6 +36,10 @@ blocks every non-bundled URL.
 
 The activity is locked to `sensorLandscape`: the 16:9 fight stays in landscape
 and can flip 180 degrees with the sensor, but never rotates into portrait.
+
+Pressing Back always closes BAYANI in one press (`finishAndRemoveTask()`),
+even while the game is in HTML fullscreen. Android 13+ uses the registered
+`OnBackInvokedCallback`; older versions use `onBackPressed()`.
 
 Older builds (v1.1 and below) have no updater. Install v1.2 once manually;
 every later GitHub release is then offered in-app.

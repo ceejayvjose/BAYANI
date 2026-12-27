@@ -23,6 +23,8 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 
 import org.json.JSONObject;
 
@@ -105,6 +107,17 @@ public final class MainActivity extends Activity {
 
         applyImmersiveMode();
         webView.loadUrl(ENTRY_URL);
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                    new OnBackInvokedCallback() {
+                        @Override
+                        public void onBackInvoked() {
+                            closeAppFromBackButton();
+                        }
+                    });
+        }
     }
 
     /**
@@ -338,18 +351,22 @@ public final class MainActivity extends Activity {
         applyImmersiveMode();
     }
 
+    /**
+     * Back always closes BAYANI in one press. The game is a single-page app,
+     * so WebView history must not swallow the press, and an active HTML
+     * fullscreen view must not turn the first press into a fullscreen exit.
+     */
+    private void closeAppFromBackButton() {
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
+        finishAndRemoveTask();
+    }
+
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
-        if (customView != null) {
-            hideCustomView();
-            return;
-        }
-        if (webView != null && webView.canGoBack()) {
-            webView.goBack();
-            return;
-        }
-        super.onBackPressed();
+        closeAppFromBackButton();
     }
 
     @Override
