@@ -1,0 +1,19 @@
+# Build outputs and release assets
+/build/
+/*.apk
+/*.apk.idsig
+*.part
+
+# Keep the signing key private; never commit it
+/keystore/
+
+# Local tooling and credentials
+/.gh-config/
+*.log
+*.tmp
+__pycache__/
+
+# IDE files
+.idea/
+*.iml
+.vscode/

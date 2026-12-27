@@ -1,0 +1,10 @@
+* text=auto
+
+# The bundled game must stay byte-for-byte identical to the original HTML,
+# including its line endings. Binary assets are stored without conversion.
+assets/index.html -text
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.p12 binary
