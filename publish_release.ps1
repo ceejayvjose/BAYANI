@@ -6,12 +6,15 @@ param(
     [string]$NotesFile,
     [string]$Title = "",
     [string]$Repo = "ceejayvjose/BAYANI",
-    [string]$ApkPath = (Join-Path (Split-Path $PSScriptRoot -Parent) "BAYANI.apk"),
+    [string]$ApkPath = "",
     [switch]$SkipBuild
 )
 
 $ErrorActionPreference = "Stop"
 $project = $PSScriptRoot
+if ([string]::IsNullOrWhiteSpace($ApkPath)) {
+    $ApkPath = Join-Path (Split-Path $project -Parent) "BAYANI.apk"
+}
 $manifestPath = Join-Path $project "AndroidManifest.xml"
 $gh = "C:\Program Files\GitHub CLI\gh.exe"
 $sdk = if ($env:ANDROID_SDK_ROOT) { $env:ANDROID_SDK_ROOT } else { "C:\Users\DESKTOP\AppData\Local\Android\Sdk" }
