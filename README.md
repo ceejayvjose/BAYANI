@@ -2,7 +2,7 @@
 
 - **App name:** BAYANI
 - **Package:** `com.ceejayjose.bayani`
-- **Version:** 1.2 (versionCode 3)
+- **Version:** 1.2.1 (versionCode 4)
 - **Minimum Android:** 7.0 (API 24); target SDK 34
 - **GitHub:** https://github.com/ceejayvjose/BAYANI
 - **Releases:** https://github.com/ceejayvjose/BAYANI/releases
@@ -33,6 +33,9 @@ to the network, and it only talks to the public GitHub repository above.
 The manifest requests only `INTERNET` (for GitHub) and
 `REQUEST_INSTALL_PACKAGES` (for the system installer). The WebView still
 blocks every non-bundled URL.
+
+The activity is locked to `sensorLandscape`: the 16:9 fight stays in landscape
+and can flip 180 degrees with the sensor, but never rotates into portrait.
 
 Older builds (v1.1 and below) have no updater. Install v1.2 once manually;
 every later GitHub release is then offered in-app.
