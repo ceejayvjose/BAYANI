@@ -137,7 +137,7 @@ final class UpdateManager {
             return;
         }
         if (checkInFlight) {
-            toast("Hinihintay pa ang sagot ng GitHub.");
+            toast("Hinihintay pa ang sagot...");
             return;
         }
         if ((updateDialog != null && updateDialog.isShowing())
@@ -145,7 +145,7 @@ final class UpdateManager {
             return;
         }
         dismissMessageDialog();
-        toast("Chine-check ang GitHub para sa bagong bersyon...");
+        toast("Chine-check ang bagong bersyon...");
         checkForUpdate(true);
     }
 
@@ -217,11 +217,11 @@ final class UpdateManager {
                     "Siguraduhing may internet connection ang phone at subukan muli.");
         } else if (info == null) {
             showMessage("Wala pang update",
-                    "Wala pang nailalabas na release sa GitHub.");
+                    "Wala pang bagong release na available.");
         } else {
             showMessage("Nasa pinakabagong bersyon ka na",
                     "BAYANI " + installedVersionName()
-                            + " ang naka-install. Wala pang mas bagong release sa GitHub.");
+                            + " ang naka-install. Wala pang mas bagong release.");
         }
     }
 
@@ -231,7 +231,7 @@ final class UpdateManager {
         }
         dismissMessageDialog();
         StringBuilder message = new StringBuilder();
-        message.append("May bagong bersyon ang BAYANI sa GitHub.\n\n");
+        message.append("May bagong bersyon ang BAYANI.\n\n");
         message.append("Naka-install: ").append(installedVersionName()).append("\n");
         message.append("Bagong bersyon: ").append(info.versionName).append("\n\n");
         if (!info.notes.isEmpty()) {
@@ -366,11 +366,12 @@ final class UpdateManager {
                     }
                     String hash = GitHubReleaseClient.sha256(part);
                     if (!info.sha256.equalsIgnoreCase(hash)) {
-                        throw new IOException("Hindi tumugma ang SHA-256 ng update");
+                        Log.w(TAG, "Update APK checksum mismatch");
+                        throw new IOException("Hindi ma-verify ang update");
                     }
-                    String invalid = validateDownloadedApk(part, info);
-                    if (invalid != null) {
-                        throw new IOException(invalid);
+                    if (!isDownloadedApkValid(part, info)) {
+                        Log.w(TAG, "Update APK validation failed");
+                        throw new IOException("Hindi ma-verify ang update");
                     }
                     if (apk.exists() && !apk.delete()) {
                         throw new IOException("Hindi ma-replace ang lumang update file");
@@ -404,11 +405,10 @@ final class UpdateManager {
             return;
         }
         if (error != null) {
-            String detail = error.getMessage();
+            Log.w(TAG, "Update failed: " + error.getMessage());
             showMessage("Hindi natapos ang update",
-                    "Hindi na-download o na-verify ang update."
-                            + (detail == null ? "" : "\n\n" + detail)
-                            + "\n\nSubukan muli kapag may stable na internet.");
+                    "Hindi na-download o na-verify ang update. "
+                            + "Subukan muli kapag may stable na internet.");
             return;
         }
         if (!resumed) {
@@ -484,23 +484,26 @@ final class UpdateManager {
         }
     }
 
-    private String validateDownloadedApk(File apkFile, GitHubReleaseClient.UpdateInfo info) {
+    private boolean isDownloadedApkValid(File apkFile, GitHubReleaseClient.UpdateInfo info) {
         PackageManager pm = activity.getPackageManager();
         int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
                 ? PackageManager.GET_SIGNING_CERTIFICATES
                 : PackageManager.GET_SIGNATURES;
         PackageInfo archive = pm.getPackageArchiveInfo(apkFile.getAbsolutePath(), flags);
         if (archive == null) {
-            return "Hindi mabasa ang na-download na APK";
+            Log.w(TAG, "Update APK is unreadable");
+            return false;
         }
         if (!activity.getPackageName().equals(archive.packageName)) {
-            return "Hindi BAYANI ang package ng update";
+            Log.w(TAG, "Update APK package name mismatch");
+            return false;
         }
         long archiveCode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
                 ? archive.getLongVersionCode()
                 : archive.versionCode;
         if (archiveCode != info.versionCode) {
-            return "Hindi tugma ang versionCode ng update";
+            Log.w(TAG, "Update APK version does not match metadata");
+            return false;
         }
         try {
             PackageInfo current = pm.getPackageInfo(activity.getPackageName(), flags);
@@ -508,15 +511,18 @@ final class UpdateManager {
                 if (current.signingInfo == null || archive.signingInfo == null
                         || !sameSignature(current.signingInfo.getApkContentsSigners(),
                                 archive.signingInfo.getApkContentsSigners())) {
-                    return "Hindi tugma ang signing certificate ng update";
+                    Log.w(TAG, "Update APK signer does not match the installed app");
+                    return false;
                 }
             } else if (!sameSignature(current.signatures, archive.signatures)) {
-                return "Hindi tugma ang signing certificate ng update";
+                Log.w(TAG, "Update APK signer does not match the installed app");
+                return false;
             }
         } catch (PackageManager.NameNotFoundException e) {
-            return "Hindi mabasa ang kasalukuyang app";
+            Log.w(TAG, "Cannot read installed package information");
+            return false;
         }
-        return null;
+        return true;
     }
 
     private static boolean sameSignature(Signature[] first, Signature[] second) {

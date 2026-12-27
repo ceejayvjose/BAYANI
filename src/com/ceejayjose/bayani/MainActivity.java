@@ -255,7 +255,7 @@ public final class MainActivity extends Activity {
         }
         String version = currentVersionName();
         String description = JSONObject.quote(
-                "Bersyon " + version + " - Awtomatikong update mula sa GitHub");
+                "Bersyon " + version + " - Awtomatikong update");
         String js = "(function(){"
                 + "if(document.getElementById('btnAppUpdate'))return;"
                 + "var col=document.querySelector('#settingsModal .settings-col');"
@@ -269,7 +269,7 @@ public final class MainActivity extends Activity {
                 + "row.style.cursor='default';"
                 + "var lab=document.createElement('span');lab.className='st-label';"
                 + "var name=document.createElement('span');name.className='st-name';"
-                + "name.textContent='GitHub Auto-Update';"
+                + "name.textContent='App Update';"
                 + "var desc=document.createElement('span');desc.className='st-desc';"
                 + "desc.textContent=" + description + ";"
                 + "lab.appendChild(name);lab.appendChild(desc);row.appendChild(lab);"

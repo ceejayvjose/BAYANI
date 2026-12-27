@@ -2,7 +2,7 @@
 
 - **App name:** BAYANI
 - **Package:** `com.ceejayjose.bayani`
-- **Version:** 1.2.3 (versionCode 6)
+- **Version:** 1.2.4 (versionCode 7)
 - **Minimum Android:** 7.0 (API 24); target SDK 34
 - **GitHub:** https://github.com/ceejayvjose/BAYANI
 - **Releases:** https://github.com/ceejayvjose/BAYANI/releases
@@ -42,6 +42,9 @@ Choosing **LUMABAS** closes the app (`finishAndRemoveTask()`); choosing
 **MANATILI** or pressing Back again keeps it open. This works even while the
 game is in HTML fullscreen. Android 13+ uses the registered
 `OnBackInvokedCallback`; older versions use `onBackPressed()`.
+
+User-facing update text stays generic: the app UI does not mention GitHub or
+signing/tool details. Technical details remain in logcat only.
 
 Older builds (v1.1 and below) have no updater. Install v1.2 once manually;
 every later GitHub release is then offered in-app.
