@@ -2,6 +2,8 @@ package com.ceejayjose.bayani;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.DialogInterface;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Color;
@@ -49,6 +51,7 @@ public final class MainActivity extends Activity {
     private UpdateManager updateManager;
     private View customView;
     private WebChromeClient.CustomViewCallback customViewCallback;
+    private AlertDialog exitDialog;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -114,7 +117,7 @@ public final class MainActivity extends Activity {
                     new OnBackInvokedCallback() {
                         @Override
                         public void onBackInvoked() {
-                            closeAppFromBackButton();
+                            handleBackRequest();
                         }
                     });
         }
@@ -352,25 +355,58 @@ public final class MainActivity extends Activity {
     }
 
     /**
-     * Back always closes BAYANI in one press. The game is a single-page app,
-     * so WebView history must not swallow the press, and an active HTML
-     * fullscreen view must not turn the first press into a fullscreen exit.
+     * Back opens a native confirmation dialog instead of closing immediately.
+     * If the confirmation is already visible, Back dismisses it (cancel).
      */
-    private void closeAppFromBackButton() {
+    private void handleBackRequest() {
         if (isFinishing() || isDestroyed()) {
             return;
         }
-        finishAndRemoveTask();
+        if (exitDialog != null && exitDialog.isShowing()) {
+            exitDialog.dismiss();
+            return;
+        }
+        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        builder.setTitle("Lumabas sa BAYANI?");
+        builder.setMessage("Sigurado ka bang gusto mong lumabas sa laro?");
+        builder.setPositiveButton("LUMABAS", new DialogInterface.OnClickListener() {
+            @Override
+            public void onClick(DialogInterface dialog, int which) {
+                exitDialog = null;
+                finishAndRemoveTask();
+            }
+        });
+        builder.setNegativeButton("MANATILI", null);
+        builder.setOnCancelListener(new DialogInterface.OnCancelListener() {
+            @Override
+            public void onCancel(DialogInterface dialog) {
+                exitDialog = null;
+            }
+        });
+        exitDialog = builder.create();
+        exitDialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
+            @Override
+            public void onDismiss(DialogInterface dialog) {
+                if (exitDialog == dialog) {
+                    exitDialog = null;
+                }
+            }
+        });
+        exitDialog.show();
     }
 
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
-        closeAppFromBackButton();
+        handleBackRequest();
     }
 
     @Override
     protected void onDestroy() {
+        if (exitDialog != null) {
+            exitDialog.dismiss();
+            exitDialog = null;
+        }
         if (updateManager != null) {
             updateManager.shutdown();
             updateManager = null;
