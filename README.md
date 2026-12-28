@@ -2,7 +2,7 @@
 
 - **App name:** BAYANI
 - **Package:** `com.ceejayjose.bayani`
-- **Version:** 1.2.7 (versionCode 10)
+- **Version:** 1.2.8 (versionCode 11)
 - **Minimum Android:** 7.0 (API 24); target SDK 34
 - **GitHub:** https://github.com/ceejayvjose/BAYANI
 - **Releases:** https://github.com/ceejayvjose/BAYANI/releases
@@ -48,8 +48,10 @@ User-facing update text stays generic: the app UI does not mention GitHub or
 signing/tool details. Technical details remain in logcat only.
 
 Before the WebView loads the game, `MainActivity` plays
-`res/raw/forged_blade_intro.mp4` full-screen in landscape with audio. The
-16-second intro has a **SKIP INTRO** button and starts the game when it ends,
+`res/raw/forged_blade_intro.mp4` full-screen in landscape with audio. It uses
+a `TextureView` + `MediaPlayer` (not `VideoView`/`SurfaceView`) so the video
+is composited inside the normal view hierarchy with the WebView and the
+**SKIP INTRO** button. The 16-second intro starts the game when it ends,
 fails, or is skipped. The game's update check does not start until the intro
 is finished.
 

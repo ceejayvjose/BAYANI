@@ -3,10 +3,12 @@ package com.ceejayjose.bayani;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Context;
 import android.content.DialogInterface;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.graphics.SurfaceTexture;
 import android.graphics.drawable.GradientDrawable;
 import android.media.MediaPlayer;
 import android.net.Uri;
@@ -14,6 +16,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.Gravity;
+import android.view.Surface;
+import android.view.TextureView;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -29,7 +33,6 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.FrameLayout;
-import android.widget.VideoView;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 
@@ -58,7 +61,9 @@ public final class MainActivity extends Activity {
     private WebChromeClient.CustomViewCallback customViewCallback;
     private AlertDialog exitDialog;
     private FrameLayout introLayer;
-    private VideoView introVideoView;
+    private AspectTextureView introTextureView;
+    private MediaPlayer introMediaPlayer;
+    private Surface introSurface;
     private boolean introActive;
     private boolean activityResumed;
 
@@ -143,13 +148,31 @@ public final class MainActivity extends Activity {
         introLayer = new FrameLayout(this);
         introLayer.setBackgroundColor(Color.BLACK);
 
-        introVideoView = new VideoView(this);
-        introVideoView.setBackgroundColor(Color.BLACK);
+        introTextureView = new AspectTextureView(this);
+        introTextureView.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
+            @Override
+            public void onSurfaceTextureAvailable(SurfaceTexture surfaceTexture, int width, int height) {
+                prepareIntroPlayer(surfaceTexture);
+            }
+
+            @Override
+            public void onSurfaceTextureSizeChanged(SurfaceTexture surfaceTexture, int width, int height) {
+            }
+
+            @Override
+            public boolean onSurfaceTextureDestroyed(SurfaceTexture surfaceTexture) {
+                return true;
+            }
+
+            @Override
+            public void onSurfaceTextureUpdated(SurfaceTexture surfaceTexture) {
+            }
+        });
         FrameLayout.LayoutParams videoParams = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 Gravity.CENTER);
-        introLayer.addView(introVideoView, videoParams);
+        introLayer.addView(introTextureView, videoParams);
 
         Button skip = new Button(this);
         skip.setText("SKIP INTRO");
@@ -178,25 +201,100 @@ public final class MainActivity extends Activity {
         skipParams.setMargins(margin, margin, margin, margin);
         introLayer.addView(skip, skipParams);
 
-        introVideoView.setOnCompletionListener(new MediaPlayer.OnCompletionListener() {
-            @Override
-            public void onCompletion(MediaPlayer mp) {
-                finishIntroVideo();
-            }
-        });
-        introVideoView.setOnErrorListener(new MediaPlayer.OnErrorListener() {
-            @Override
-            public boolean onError(MediaPlayer mp, int what, int extra) {
-                Log.e(TAG, "Intro video error: " + what + "/" + extra);
-                finishIntroVideo();
-                return true;
-            }
-        });
-        introVideoView.setVideoURI(Uri.parse(
-                "android.resource://" + getPackageName() + "/" + R.raw.forged_blade_intro));
         root.addView(introLayer, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    /**
+     * Uses a TextureView instead of a SurfaceView/VideoView: a TextureView is
+     * composited inside the normal view hierarchy, so the video, WebView and
+     * SKIP INTRO button do not fight over separate surface layers.
+     */
+    private void prepareIntroPlayer(SurfaceTexture surfaceTexture) {
+        if (!introActive || introMediaPlayer != null || isFinishing() || isDestroyed()) {
+            return;
+        }
+        MediaPlayer player = null;
+        try {
+            player = MediaPlayer.create(this, R.raw.forged_blade_intro);
+            if (player == null) {
+                Log.e(TAG, "Could not create intro media player");
+                finishIntroVideo();
+                return;
+            }
+            introSurface = new Surface(surfaceTexture);
+            player.setSurface(introSurface);
+            player.setOnCompletionListener(new MediaPlayer.OnCompletionListener() {
+                @Override
+                public void onCompletion(MediaPlayer mp) {
+                    finishIntroVideo();
+                }
+            });
+            player.setOnErrorListener(new MediaPlayer.OnErrorListener() {
+                @Override
+                public boolean onError(MediaPlayer mp, int what, int extra) {
+                    Log.e(TAG, "Intro video error: " + what + "/" + extra);
+                    finishIntroVideo();
+                    return true;
+                }
+            });
+            player.setOnVideoSizeChangedListener(new MediaPlayer.OnVideoSizeChangedListener() {
+                @Override
+                public void onVideoSizeChanged(MediaPlayer mp, int width, int height) {
+                    if (introTextureView != null) {
+                        introTextureView.setVideoSize(width, height);
+                    }
+                }
+            });
+            introMediaPlayer = player;
+            if (introTextureView != null) {
+                introTextureView.setVideoSize(player.getVideoWidth(), player.getVideoHeight());
+            }
+            if (activityResumed) {
+                player.start();
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Intro video could not start", e);
+            if (player != null) {
+                try {
+                    player.release();
+                } catch (Exception ignored) {
+                    // Nothing left to release.
+                }
+            }
+            releaseIntroMedia();
+            finishIntroVideo();
+        }
+    }
+
+    private void releaseIntroMedia() {
+        if (introMediaPlayer != null) {
+            introMediaPlayer.setOnCompletionListener(null);
+            introMediaPlayer.setOnErrorListener(null);
+            introMediaPlayer.setOnVideoSizeChangedListener(null);
+            try {
+                if (introMediaPlayer.isPlaying()) {
+                    introMediaPlayer.stop();
+                }
+            } catch (Exception ignored) {
+                // The player may already be in an error or completed state.
+            }
+            try {
+                introMediaPlayer.release();
+            } catch (Exception ignored) {
+                // Nothing left to release.
+            }
+            introMediaPlayer = null;
+        }
+        if (introSurface != null) {
+            try {
+                introSurface.release();
+            } catch (Exception ignored) {
+                // Surface already released.
+            }
+            introSurface = null;
+        }
     }
 
     private void finishIntroVideo() {
@@ -204,15 +302,10 @@ public final class MainActivity extends Activity {
             return;
         }
         introActive = false;
-        if (introVideoView != null) {
-            introVideoView.setOnCompletionListener(null);
-            introVideoView.setOnErrorListener(null);
-            try {
-                introVideoView.stopPlayback();
-            } catch (Exception ignored) {
-                // The surface may already be gone if the activity is finishing.
-            }
-            introVideoView = null;
+        releaseIntroMedia();
+        if (introTextureView != null) {
+            introTextureView.setSurfaceTextureListener(null);
+            introTextureView = null;
         }
         if (introLayer != null && root != null) {
             root.removeView(introLayer);
@@ -227,6 +320,48 @@ public final class MainActivity extends Activity {
                 updateManager.onResume();
             }
             applyImmersiveMode();
+        }
+    }
+
+    /**
+     * TextureView that measures itself to the video's aspect ratio, matching
+     * VideoView's fit-center behavior without using a separate SurfaceView.
+     */
+    private static final class AspectTextureView extends TextureView {
+        private int videoWidth;
+        private int videoHeight;
+
+        AspectTextureView(Context context) {
+            super(context);
+        }
+
+        void setVideoSize(int width, int height) {
+            if (width > 0 && height > 0
+                    && (width != videoWidth || height != videoHeight)) {
+                videoWidth = width;
+                videoHeight = height;
+                requestLayout();
+            }
+        }
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            int width = getDefaultSize(videoWidth, widthMeasureSpec);
+            int height = getDefaultSize(videoHeight, heightMeasureSpec);
+            if (videoWidth > 0 && videoHeight > 0
+                    && MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.EXACTLY
+                    && MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.EXACTLY) {
+                int maxWidth = MeasureSpec.getSize(widthMeasureSpec);
+                int maxHeight = MeasureSpec.getSize(heightMeasureSpec);
+                if ((long) videoWidth * maxHeight > (long) maxWidth * videoHeight) {
+                    width = maxWidth;
+                    height = (int) ((long) maxWidth * videoHeight / videoWidth);
+                } else {
+                    height = maxHeight;
+                    width = (int) ((long) maxHeight * videoWidth / videoHeight);
+                }
+            }
+            setMeasuredDimension(width, height);
         }
     }
 
@@ -428,8 +563,13 @@ public final class MainActivity extends Activity {
         }
         applyImmersiveMode();
         if (introActive) {
-            if (introVideoView != null) {
-                introVideoView.start();
+            if (introMediaPlayer != null && !introMediaPlayer.isPlaying()) {
+                try {
+                    introMediaPlayer.start();
+                } catch (Exception e) {
+                    Log.e(TAG, "Intro video could not resume", e);
+                    finishIntroVideo();
+                }
             }
         } else if (updateManager != null) {
             updateManager.onResume();
@@ -439,8 +579,14 @@ public final class MainActivity extends Activity {
     @Override
     protected void onPause() {
         activityResumed = false;
-        if (introActive && introVideoView != null) {
-            introVideoView.pause();
+        if (introActive && introMediaPlayer != null) {
+            try {
+                if (introMediaPlayer.isPlaying()) {
+                    introMediaPlayer.pause();
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "Could not pause intro video", e);
+            }
         }
         if (updateManager != null) {
             updateManager.onPause();
@@ -524,15 +670,10 @@ public final class MainActivity extends Activity {
             updateManager = null;
         }
         introActive = false;
-        if (introVideoView != null) {
-            introVideoView.setOnCompletionListener(null);
-            introVideoView.setOnErrorListener(null);
-            try {
-                introVideoView.stopPlayback();
-            } catch (Exception ignored) {
-                // Nothing left to release.
-            }
-            introVideoView = null;
+        releaseIntroMedia();
+        if (introTextureView != null) {
+            introTextureView.setSurfaceTextureListener(null);
+            introTextureView = null;
         }
         if (introLayer != null && root != null) {
             root.removeView(introLayer);
