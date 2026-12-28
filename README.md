@@ -2,7 +2,7 @@
 
 - **App name:** BAYANI
 - **Package:** `com.ceejayjose.bayani`
-- **Version:** 1.2.4 (versionCode 7)
+- **Version:** 1.2.5 (versionCode 8)
 - **Minimum Android:** 7.0 (API 24); target SDK 34
 - **GitHub:** https://github.com/ceejayvjose/BAYANI
 - **Releases:** https://github.com/ceejayvjose/BAYANI/releases
@@ -20,7 +20,8 @@ to the network, and it only talks to the public GitHub repository above.
 2. A newer `versionCode` shows a native update dialog with release notes.
    Choosing **MAMAYA** suppresses automatic prompts for that version;
    choosing **I-UPDATE** starts the update. A manual **CHECK UPDATE** button
-   is added at runtime to the game's Settings > App Updates section.
+   is added at runtime to the bottom of the game's Settings dialog, beside
+   **Isara**.
 3. The APK is downloaded over HTTPS from the release assets into app-private
    storage. Its size, SHA-256 (from `update.json`), package name, version
    code, and signing certificate are verified before installation.
@@ -65,10 +66,14 @@ Steps:
 3. Commit and push the source to `main`:
 
    ```powershell
-   git add .; git commit -m "Release vX.Y"; git push
+   powershell -NoProfile -ExecutionPolicy Bypass -File .\push_source.ps1 -Message "Release vX.Y"
    ```
 
-4. Log in to GitHub CLI once (`gh auth login`), then publish:
+   This helper uses the saved GitHub credential and the GitHub API, uploads the
+   changed files, creates the remote commit, and syncs local `main` to it.
+   No authentication prompt appears while the saved credential remains valid.
+
+4. Publish:
 
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File .\publish_release.ps1 -Tag vX.Y -NotesFile .\release-notes\vX.Y.md
@@ -80,6 +85,13 @@ Steps:
    tag equal to `v` + `versionName`.
 5. Apps with an older `versionCode` will show the update the next time they
    check (on launch/resume, or via **CHECK UPDATE** in Settings).
+
+The helpers reuse the existing GitHub credential stored in Windows Credential
+Manager (`git:https://github.com`) through Git Credential Manager. They load it
+into `GH_TOKEN` only for their child processes; the token is never printed,
+written to the repo, or embedded in the APK. No device code or login prompt is
+needed while that stored credential remains valid. If GitHub ever revokes it,
+refresh the GitHub sign-in in Git Credential Manager.
 
 ## Build locally
 

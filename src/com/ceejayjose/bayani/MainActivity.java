@@ -246,40 +246,27 @@ public final class MainActivity extends Activity {
     }
 
     /**
-     * Adds a small native-backed "App Updates" card to the HTML settings
-     * screen without changing the bundled game file on disk.
+     * Adds the native-backed CHECK UPDATE button to the HTML settings footer
+     * without changing the bundled game file on disk.
      */
     private void injectUpdateSetting() {
         if (webView == null) {
             return;
         }
         String version = currentVersionName();
-        String description = JSONObject.quote(
+        String tooltip = JSONObject.quote(
                 "Bersyon " + version + " - Awtomatikong update");
         String js = "(function(){"
                 + "if(document.getElementById('btnAppUpdate'))return;"
-                + "var col=document.querySelector('#settingsModal .settings-col');"
-                + "if(!col)return;"
-                + "var g=document.createElement('div');g.className='settings-group';"
-                + "g.id='appUpdateGroup';"
-                + "var title=document.createElement('div');"
-                + "title.className='settings-group-title';title.textContent='App Updates';"
-                + "g.appendChild(title);"
-                + "var row=document.createElement('div');row.className='st-row';"
-                + "row.style.cursor='default';"
-                + "var lab=document.createElement('span');lab.className='st-label';"
-                + "var name=document.createElement('span');name.className='st-name';"
-                + "name.textContent='App Update';"
-                + "var desc=document.createElement('span');desc.className='st-desc';"
-                + "desc.textContent=" + description + ";"
-                + "lab.appendChild(name);lab.appendChild(desc);row.appendChild(lab);"
+                + "var foot=document.querySelector('#settingsModal .settings-foot');"
+                + "if(!foot)return;"
                 + "var b=document.createElement('button');b.type='button';b.id='btnAppUpdate';"
-                + "b.className='btn-brass';"
-                + "b.style.cssText='padding:7px 14px;font-size:12px;min-width:118px;letter-spacing:0.6px;';"
+                + "b.className='settings-close-btn';"
                 + "b.textContent='CHECK UPDATE';"
+                + "b.title=" + tooltip + ";"
                 + "b.addEventListener('click',function(ev){ev.preventDefault();"
                 + "location.href='bayani://check-update';});"
-                + "row.appendChild(b);g.appendChild(row);col.appendChild(g);"
+                + "foot.insertBefore(b,foot.firstChild);"
                 + "})()";
         webView.evaluateJavascript(js, null);
     }

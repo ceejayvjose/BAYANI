@@ -30,6 +30,8 @@ $env:PATH = "$jdk\bin;$buildTools;$env:PATH"
 
 if (-not (Test-Path -LiteralPath $gh)) { throw "GitHub CLI (gh) was not found." }
 if (-not (Test-Path -LiteralPath $NotesFile)) { throw "Release notes file was not found: $NotesFile" }
+. (Join-Path $project "tools\github_auth.ps1")
+$env:GH_TOKEN = Get-GitHubAccessToken
 
 $manifest = Get-Content -LiteralPath $manifestPath -Raw
 $versionMatch = [regex]::Match(
@@ -52,11 +54,6 @@ if (-not $SkipBuild) {
 if (-not (Test-Path -LiteralPath $ApkPath)) { throw "APK not found: $ApkPath" }
 
 $previousPreference = $ErrorActionPreference
-$ErrorActionPreference = "Continue"
-& $gh auth status *> $null
-$authExit = $LASTEXITCODE
-$ErrorActionPreference = $previousPreference
-if ($authExit -ne 0) { throw "GitHub CLI is not logged in. Run: gh auth login" }
 
 & (Join-Path $buildTools "apksigner.bat") verify $ApkPath *> $null
 if ($LASTEXITCODE -ne 0) { throw "APK signature verification failed." }

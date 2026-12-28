@@ -47,7 +47,9 @@ $resZip = Join-Path $build "resources.zip"
 $baseApk = Join-Path $build "base-unaligned.apk"
 $mergedApk = Join-Path $build "with-dex.apk"
 $alignedApk = Join-Path $build "aligned.apk"
-$classesJar = Join-Path $build "classes.jar"
+# Use a fresh, timestamped name: Windows can deny replacing a jar left behind
+# by a previous sandbox session, while a new file is always writable here.
+$classesJar = Join-Path $build ("classes-" + (Get-Date -Format "yyyyMMdd-HHmmss-fff") + ".jar")
 $signedApk = Join-Path $build "BAYANI-signed.apk"
 $keystore = Join-Path $project "keystore\bayani-release.p12"
 $passFile = Join-Path $project "keystore\keystore.properties"
@@ -86,6 +88,7 @@ Invoke-Native "jar" {
 Invoke-Native "d8" {
     & (Join-Path $buildTools "d8.bat") --release --lib $androidJar --min-api 24 --output $dexDir $classesJar
 }
+if (Test-Path -LiteralPath $classesJar) { Remove-Item -LiteralPath $classesJar -Force }
 
 $python = "C:\Users\DESKTOP\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python\python.exe"
 Invoke-Native "package_apk" {
