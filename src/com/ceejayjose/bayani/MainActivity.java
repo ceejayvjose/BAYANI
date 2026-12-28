@@ -368,6 +368,11 @@ public final class MainActivity extends Activity {
         String tooltip = JSONObject.quote(
                 "Bersyon " + version + " - Awtomatikong update");
         String js = "(function(){"
+                + "var st=document.getElementById('bayaniFooterStyle');"
+                + "if(!st){st=document.createElement('style');st.id='bayaniFooterStyle';"
+                + "st.textContent='.settings-close-btn{color:#ffffff !important;"
+                + "text-shadow:0 1px 2px rgba(0,0,0,0.7) !important;}';"
+                + "document.head.appendChild(st);}"
                 + "if(document.getElementById('btnAppUpdate'))return;"
                 + "var foot=document.querySelector('#settingsModal .settings-foot');"
                 + "if(!foot)return;"

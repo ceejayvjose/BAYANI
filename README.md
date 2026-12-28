@@ -2,7 +2,7 @@
 
 - **App name:** BAYANI
 - **Package:** `com.ceejayjose.bayani`
-- **Version:** 1.2.6 (versionCode 9)
+- **Version:** 1.2.7 (versionCode 10)
 - **Minimum Android:** 7.0 (API 24); target SDK 34
 - **GitHub:** https://github.com/ceejayvjose/BAYANI
 - **Releases:** https://github.com/ceejayvjose/BAYANI/releases
