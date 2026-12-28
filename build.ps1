@@ -64,6 +64,7 @@ Invoke-Native "aapt2 link" {
         --manifest (Join-Path $project "AndroidManifest.xml") `
         -A (Join-Path $project "assets") `
         --java $genDir `
+        --no-compress-regex "\.mp4$" `
         --min-sdk-version 24 `
         --target-sdk-version 34 `
         --auto-add-overlay `

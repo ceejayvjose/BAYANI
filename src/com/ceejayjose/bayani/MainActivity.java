@@ -7,10 +7,13 @@ import android.content.DialogInterface;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.media.MediaPlayer;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -24,7 +27,9 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.VideoView;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 
@@ -52,6 +57,10 @@ public final class MainActivity extends Activity {
     private View customView;
     private WebChromeClient.CustomViewCallback customViewCallback;
     private AlertDialog exitDialog;
+    private FrameLayout introLayer;
+    private VideoView introVideoView;
+    private boolean introActive;
+    private boolean activityResumed;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -109,7 +118,7 @@ public final class MainActivity extends Activity {
         setContentView(root);
 
         applyImmersiveMode();
-        webView.loadUrl(ENTRY_URL);
+        startIntroVideo();
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
@@ -121,6 +130,108 @@ public final class MainActivity extends Activity {
                         }
                     });
         }
+    }
+
+    /**
+     * Plays the supplied sword-and-ash title video before the game is loaded.
+     * The game WebView and its update check do not start until the video ends,
+     * fails, or the user taps SKIP INTRO.
+     */
+    private void startIntroVideo() {
+        introActive = true;
+
+        introLayer = new FrameLayout(this);
+        introLayer.setBackgroundColor(Color.BLACK);
+
+        introVideoView = new VideoView(this);
+        introVideoView.setBackgroundColor(Color.BLACK);
+        FrameLayout.LayoutParams videoParams = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                Gravity.CENTER);
+        introLayer.addView(introVideoView, videoParams);
+
+        Button skip = new Button(this);
+        skip.setText("SKIP INTRO");
+        skip.setAllCaps(false);
+        skip.setTextColor(Color.WHITE);
+        skip.setTextSize(14f);
+        skip.setPadding(dp(18), dp(8), dp(18), dp(8));
+        skip.setMinimumWidth(0);
+        skip.setMinimumHeight(0);
+        GradientDrawable skipBackground = new GradientDrawable();
+        skipBackground.setColor(Color.argb(150, 0, 0, 0));
+        skipBackground.setCornerRadius(dp(10));
+        skipBackground.setStroke(dp(1), Color.argb(180, 201, 154, 73));
+        skip.setBackground(skipBackground);
+        skip.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                finishIntroVideo();
+            }
+        });
+        FrameLayout.LayoutParams skipParams = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.END | Gravity.BOTTOM);
+        int margin = dp(24);
+        skipParams.setMargins(margin, margin, margin, margin);
+        introLayer.addView(skip, skipParams);
+
+        introVideoView.setOnCompletionListener(new MediaPlayer.OnCompletionListener() {
+            @Override
+            public void onCompletion(MediaPlayer mp) {
+                finishIntroVideo();
+            }
+        });
+        introVideoView.setOnErrorListener(new MediaPlayer.OnErrorListener() {
+            @Override
+            public boolean onError(MediaPlayer mp, int what, int extra) {
+                Log.e(TAG, "Intro video error: " + what + "/" + extra);
+                finishIntroVideo();
+                return true;
+            }
+        });
+        introVideoView.setVideoURI(Uri.parse(
+                "android.resource://" + getPackageName() + "/" + R.raw.forged_blade_intro));
+        root.addView(introLayer, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    private void finishIntroVideo() {
+        if (!introActive) {
+            return;
+        }
+        introActive = false;
+        if (introVideoView != null) {
+            introVideoView.setOnCompletionListener(null);
+            introVideoView.setOnErrorListener(null);
+            try {
+                introVideoView.stopPlayback();
+            } catch (Exception ignored) {
+                // The surface may already be gone if the activity is finishing.
+            }
+            introVideoView = null;
+        }
+        if (introLayer != null && root != null) {
+            root.removeView(introLayer);
+        }
+        introLayer = null;
+
+        if (!isFinishing() && !isDestroyed()) {
+            if (webView != null && webView.getUrl() == null) {
+                webView.loadUrl(ENTRY_URL);
+            }
+            if (updateManager != null && activityResumed) {
+                updateManager.onResume();
+            }
+            applyImmersiveMode();
+        }
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
     /**
@@ -305,18 +416,27 @@ public final class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        activityResumed = true;
         if (webView != null) {
             webView.onResume();
             webView.resumeTimers();
         }
         applyImmersiveMode();
-        if (updateManager != null) {
+        if (introActive) {
+            if (introVideoView != null) {
+                introVideoView.start();
+            }
+        } else if (updateManager != null) {
             updateManager.onResume();
         }
     }
 
     @Override
     protected void onPause() {
+        activityResumed = false;
+        if (introActive && introVideoView != null) {
+            introVideoView.pause();
+        }
         if (updateManager != null) {
             updateManager.onPause();
         }
@@ -398,6 +518,21 @@ public final class MainActivity extends Activity {
             updateManager.shutdown();
             updateManager = null;
         }
+        introActive = false;
+        if (introVideoView != null) {
+            introVideoView.setOnCompletionListener(null);
+            introVideoView.setOnErrorListener(null);
+            try {
+                introVideoView.stopPlayback();
+            } catch (Exception ignored) {
+                // Nothing left to release.
+            }
+            introVideoView = null;
+        }
+        if (introLayer != null && root != null) {
+            root.removeView(introLayer);
+        }
+        introLayer = null;
         if (root != null && customView != null) {
             root.removeView(customView);
             customView = null;

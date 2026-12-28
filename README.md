@@ -2,7 +2,7 @@
 
 - **App name:** BAYANI
 - **Package:** `com.ceejayjose.bayani`
-- **Version:** 1.2.5 (versionCode 8)
+- **Version:** 1.2.6 (versionCode 9)
 - **Minimum Android:** 7.0 (API 24); target SDK 34
 - **GitHub:** https://github.com/ceejayvjose/BAYANI
 - **Releases:** https://github.com/ceejayvjose/BAYANI/releases
@@ -46,6 +46,12 @@ game is in HTML fullscreen. Android 13+ uses the registered
 
 User-facing update text stays generic: the app UI does not mention GitHub or
 signing/tool details. Technical details remain in logcat only.
+
+Before the WebView loads the game, `MainActivity` plays
+`res/raw/forged_blade_intro.mp4` full-screen in landscape with audio. The
+16-second intro has a **SKIP INTRO** button and starts the game when it ends,
+fails, or is skipped. The game's update check does not start until the intro
+is finished.
 
 Older builds (v1.1 and below) have no updater. Install v1.2 once manually;
 every later GitHub release is then offered in-app.
