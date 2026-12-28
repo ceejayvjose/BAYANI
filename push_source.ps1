@@ -146,9 +146,15 @@ try {
 
 # The API creates a server-side commit with the same tree. Sync local main so
 # the next push starts from GitHub's exact commit.
+$ErrorActionPreference = "Continue"
 & git -C $project -c http.sslBackend=openssl fetch origin 2>$null
-if ($LASTEXITCODE -eq 0) {
+$syncExit = $LASTEXITCODE
+if ($syncExit -eq 0) {
     & git -C $project reset --hard origin/main | Out-Null
     & git -C $project branch --set-upstream-to=origin/main main *> $null
+}
+$ErrorActionPreference = $previousPreference
+if ($syncExit -ne 0) {
+    throw "Source pushed, but local main could not be synced. Fetch and reset manually."
 }
 Write-Host "Source pushed to https://github.com/$owner/$repo"
